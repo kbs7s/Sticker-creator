@@ -29,6 +29,8 @@ jobs:
         run: |
           python3 tools/build-sw.py
           git diff --exit-code sw.js || (echo "::error::Run 'python3 tools/build-sw.py' and commit sw.js" && exit 1)
+          python3 tools/build-kids-sw.py
+          git diff --exit-code kids-quiz/sw.js || (echo "::error::Run 'python3 tools/build-kids-sw.py' and commit kids-quiz/sw.js" && exit 1)
       - run: npx playwright test
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -46,7 +48,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp -r index.html style.css fonts.css app.js sw.js manifest.webmanifest fonts vendor data icons _site/
+          cp -r index.html style.css fonts.css app.js sw.js manifest.webmanifest fonts vendor data icons kids-quiz _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

@@ -1,0 +1,19 @@
+{
+  "name": "اختر الصورة الصحيحة — لعبة تعليمية",
+  "short_name": "اختر الصورة",
+  "description": "لعبة تعليمية للأطفال تعمل بدون إنترنت: ولي الأمر يضيف الأسئلة والطفل يختار الصورة الصحيحة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff7fa",
+  "theme_color": "#f7c6d6",
+  "categories": ["education", "kids", "games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

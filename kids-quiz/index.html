@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>اختر الصورة الصحيحة</title>
+<meta name="description" content="لعبة تعليمية للأطفال تعمل بدون إنترنت: ولي الأمر يضيف الأسئلة والطفل يختار الصورة الصحيحة.">
+<meta name="theme-color" content="#f7c6d6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="اختر الصورة">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<div id="modal-root"></div>
+<div id="toast" role="status"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div id="print-area" aria-hidden="true"></div>
+<noscript>هذه اللعبة تحتاج تفعيل JavaScript.</noscript>
+<script src="pictures.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
