@@ -18,6 +18,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', '<style>\n' + cs
 # Inline scripts; "</" inside them must not close the <script> tag early.
 safe = lambda js: js.replace('</script', '<\\/script')
 html = html.replace('<script src="pictures.js"></script>', '<script>\n' + safe(read('pictures.js')) + '\n</script>')
+html = html.replace('<script src="content.js"></script>', '<script>\n' + safe(read('content.js')) + '\n</script>')
 html = html.replace('<script src="app.js"></script>', '<script>\n' + safe(read('app.js')) + '\n</script>')
 out = 'اختر-الصورة.html'
 open(out, 'w', encoding='utf-8').write(html)

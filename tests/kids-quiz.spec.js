@@ -7,7 +7,7 @@ async function fresh(page) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL);
-  await expect(page.locator('.lesson-card').first()).toBeVisible();
+  await expect(page.locator('.lesson-card[data-id]').first()).toBeVisible();
   return errors;
 }
 
@@ -22,7 +22,8 @@ async function unlockParent(page) {
 
 test('child plays a sample lesson to the end @phone', async ({ page }) => {
   const errors = await fresh(page);
-  await expect(page.locator('.lesson-card')).toHaveCount(3);
+  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(15);
+  await expect(page.locator('.lesson-card[data-game]')).toHaveCount(9);
   await page.locator('.lesson-card', { hasText: 'عالم الحيوان' }).click();
   await expect(page.locator('.qtext')).toContainText('يعيش معنا في البيت');
 
@@ -110,7 +111,7 @@ test('photo upload, backup export and import', async ({ page }) => {
   await page.locator('[data-back]').click();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-import]').click()]);
   await chooser.setFiles(path);
-  await expect(page.locator('.item[data-id]')).toHaveCount(4);
+  await expect(page.locator('.item[data-id]')).toHaveCount(16);
 });
 
 test('works offline once loaded', async ({ page, context }) => {
@@ -121,6 +122,102 @@ test('works offline once loaded', async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('.lesson-card').first()).toBeVisible();
-  await page.locator('.lesson-card').first().click();
+  await page.locator('.lesson-card[data-id]').first().click();
   await expect(page.locator('.opt .pic svg').first()).toBeVisible();
+});
+
+/** Play a picture game to the end by trying pictures until the right ones light up. */
+async function solveRound(page) {
+  for (let guard = 0; guard < 60; guard++) {
+    if (await page.locator('.done').count()) return;
+    const free = page.locator('.opt:not(.correct):not(.faded)');
+    if (!(await free.count())) { await page.waitForTimeout(150); continue; }
+    const before = await page.locator('.qnum').textContent().catch(() => '');
+    await free.first().click();
+    await page.waitForTimeout(80);
+    // After the last right answer the next question appears after a short pause.
+    if (await page.locator('.opt.faded').count() && !(await page.locator('.opt:not(.correct):not(.faded)').count())) {
+      await page.waitForFunction((b) => !document.querySelector('.qnum') || document.querySelector('.qnum').textContent !== b || document.querySelector('.done'), before, { timeout: 4000 });
+    }
+  }
+  throw new Error('game did not finish');
+}
+
+for (const id of ['find', 'count', 'colors', 'shadow', 'size', 'odd', 'collect']) {
+  test(`built-in game "${id}" plays to the end @phone`, async ({ page }) => {
+    const errors = await fresh(page);
+    await page.locator(`[data-game="${id}"]`).click();
+    await expect(page.locator('.opt').first()).toBeVisible();
+    // Age-3 level: three pictures (counting always shows numbers 1-3; collecting shows 6).
+    const n = await page.locator('.opt').count();
+    expect(id === 'collect' ? n === 6 : n === 3).toBeTruthy();
+    await solveRound(page);
+    await expect(page.locator('.done h2')).toBeVisible();
+    await page.locator('[data-home]').click();
+    await expect(page.locator(`[data-game="${id}"] .stars .off`)).not.toHaveCount(3);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('memory game: matching all pairs wins @phone', async ({ page }) => {
+  const errors = await fresh(page);
+  await page.locator('[data-game="memory"]').click();
+  const cards = page.locator('.mem-card');
+  await expect(cards).toHaveCount(8);
+  const pics = await cards.evaluateAll((els) => els.map((e) => e.dataset.p));
+  const done = new Set();
+  for (let i = 0; i < pics.length; i++) {
+    if (done.has(i)) continue;
+    const j = pics.findIndex((p, k) => k !== i && p === pics[i]);
+    await cards.nth(i).click(); await cards.nth(j).click();
+    done.add(i); done.add(j);
+    await page.waitForTimeout(350);
+  }
+  await expect(page.locator('.done .stars .off')).toHaveCount(0, { timeout: 5000 });
+  expect(errors).toEqual([]);
+});
+
+test('word cards move forward and back', async ({ page }) => {
+  await fresh(page);
+  await page.locator('[data-game="learn"]').click();
+  const first = await page.locator('.learn-name').textContent();
+  await page.locator('[data-next]').click();
+  await expect(page.locator('.learn-name')).not.toHaveText(first);
+  await page.locator('[data-prev]').click();
+  await expect(page.locator('.learn-name')).toHaveText(first);
+  await page.locator('.chips [data-cat="3"]').click();
+  await expect(page.locator('.learn-name')).toHaveText('تفاحة');
+});
+
+test('difficulty setting changes the number of pictures', async ({ page }) => {
+  await fresh(page);
+  await unlockParent(page);
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator('#lv').selectOption('2');
+  await page.locator('[data-exit]').click();
+  await page.locator('[data-game="find"]').click();
+  await expect(page.locator('.opt')).toHaveCount(2);
+});
+
+test('a device from the first version gets the new lessons once, without duplicates', async ({ page }) => {
+  await page.goto(URL);
+  await expect(page.locator('.lesson-card[data-id]').first()).toBeVisible();
+  // Turn the saved state into what the first version stored: three lessons, no "seeded" list.
+  await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open('kids-quiz', 1);
+    r.onsuccess = () => {
+      const t = r.result.transaction('kv', 'readwrite'), st = t.objectStore('kv');
+      st.get('state').onsuccess = (e) => {
+        const s = e.target.result;
+        s.lessons = s.lessons.slice(0, 3).map((l) => { delete l.key; return l; });
+        delete s.seeded;
+        st.put(s, 'state');
+      };
+      t.oncomplete = res;
+    };
+  }));
+  await page.reload();
+  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(15);
+  await page.reload();
+  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(15);
 });

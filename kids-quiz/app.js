@@ -47,7 +47,7 @@ function toast(msg, ms = 2200) {
 /* ================= state ================= */
 const DEFAULT_SETTINGS = {
   childName: '', shuffleOptions: true, shuffleQuestions: false, sounds: true, autoSpeak: true, showLabels: true,
-  authorName: '',
+  authorName: '', gameLevel: 3, showGames: true,
 };
 let S = { lessons: [], settings: { ...DEFAULT_SETTINGS }, stats: {}, lessonStats: {} };
 
@@ -59,45 +59,24 @@ function save(now) {
   saveTimer = setTimeout(run, 300);
 }
 
-function sampleLessons() {
-  const q = (text, opts, correct) => ({
-    id: uid(), text, audio: null,
-    options: opts.map(([emoji, label]) => ({ id: uid(), label, pic: { lib: E(emoji) } })),
-    get _c() { return correct; },
-  });
-  const fix = (qs) => qs.map((x) => {
-    const c = x._c;
-    const out = { id: x.id, text: x.text, audio: null, options: x.options, correct: [] };
-    out.correct = c.map((i) => out.options[i].id);
-    return out;
-  });
-  return [
-    { id: uid(), title: 'عالم الحيوان', cover: { lib: E('🦁') }, questions: fix([
-      q('أي من هذه الحيوانات *يعيش معنا في البيت*؟', [['🦁', 'أسد'], ['🦒', 'زرافة'], ['🐱', 'قطة'], ['🐘', 'فيل']], [2]),
-      q('أي من هذه الحشرات *يطير*؟', [['🐢', 'سلحفاة'], ['🐸', 'ضفدع'], ['🐜', 'نملة'], ['🦋', 'فراشة']], [3]),
-      q('أي من هذه الحيوانات له *أربع أرجل*؟', [['🐦', 'عصفور'], ['🐟', 'سمكة'], ['🦁', 'أسد'], ['🐝', 'نحلة']], [2]),
-      q('أي من هذه الحشرات *تصنع العسل*؟', [['🦋', 'فراشة'], ['🕷️', 'عنكبوت'], ['🐛', 'دودة'], ['🐝', 'نحلة']], [3]),
-      q('أي من هذه الحيوانات *يعيش في الماء*؟', [['🐄', 'بقرة'], ['🐬', 'دلفين'], ['🐔', 'دجاجة'], ['🐪', 'جمل']], [1]),
-    ]) },
-    { id: uid(), title: 'أشياء من حولنا', cover: { lib: E('🧸') }, questions: fix([
-      q('أي من هذه الأشياء نستخدمه *لتنظيف أيدينا*؟', [['🥄', 'ملعقة'], ['🧼', 'صابون'], ['✏️', 'قلم'], ['⚽', 'كرة']], [1]),
-      q('أي من هذه الأشياء نجده في *الحمام*؟', [['⏰', 'ساعة'], ['🪥', 'فرشاة أسنان'], ['📕', 'كتاب'], ['🥄', 'ملعقة']], [1]),
-      q('أي من هذه الأشياء *يجعلنا دافئين* في الشتاء؟', [['🩴', 'صندل'], ['🧥', 'جاكيت'], ['🥤', 'كوب'], ['🍦', 'مثلجات']], [1]),
-      q('أي من هذه الأشياء نستخدمه عند *نزول المطر*؟', [['⚽', 'كرة'], ['👓', 'نظارة'], ['☂️', 'شمسية'], ['🍦', 'مثلجات']], [2]),
-      q('أي من هذه الأشياء *نلبسه في قدمنا*؟', [['👒', 'قبعة'], ['👓', 'نظارة'], ['🧤', 'قفاز'], ['👟', 'حذاء']], [3]),
-      q('أي من هذه الأشياء نجده في *المطبخ*؟', [['📕', 'كتاب'], ['🛏️', 'سرير'], ['🍳', 'مقلاة'], ['🪥', 'فرشاة أسنان']], [2]),
-      q('أي من هذه الأشياء نستخدمه *لقياس الوقت*؟', [['📏', 'مسطرة'], ['⏰', 'ساعة'], ['🔑', 'مفتاح'], ['⚖️', 'ميزان']], [1]),
-      q('أي من هذه الأشياء نراه في *السماء ليلاً*؟', [['☀️', 'الشمس'], ['🌳', 'الشجرة'], ['🌙', 'القمر'], ['🚗', 'السيارة']], [2]),
-      q('أي من هذه الأشياء *يذوب في الماء*؟', [['🪨', 'حجر'], ['🪵', 'خشب'], ['🧂', 'ملح'], ['⚽', 'كرة']], [2]),
-    ]) },
-    { id: uid(), title: 'طعام وألوان', cover: { lib: E('🍎') }, questions: fix([
-      q('أي من هذه الأشياء من *الفواكه*؟', [['🥕', 'جزر'], ['🍇', 'عنب'], ['🧅', 'بصل'], ['🥔', 'بطاطس']], [1]),
-      q('أي من هذه الأشياء لونه *أخضر*؟', [['🍎', 'تفاحة'], ['🍌', 'موزة'], ['🥒', 'خيار'], ['🍊', 'برتقال']], [2]),
-      q('أي من هذه الأشياء *نشربه*؟', [['🍞', 'خبز'], ['🥛', 'حليب'], ['🧀', 'جبن'], ['🥚', 'بيضة']], [1]),
-      q('أي من هذه الألوان هو *الأحمر*؟', [['🔵', 'أزرق'], ['🟡', 'أصفر'], ['🔴', 'أحمر'], ['🟢', 'أخضر']], [2]),
-      q('اختر *كل* الخضروات', [['🥦', 'بروكلي'], ['🍓', 'فراولة'], ['🥕', 'جزر'], ['🍌', 'موزة']], [0, 2]),
-    ]) },
-  ];
+/** Ready-made lessons from content.js; `keys` limits them to the ones not yet added on this device. */
+function sampleLessons(keys) {
+  return window.SAMPLE_LESSONS.filter((l) => !keys || keys.includes(l.key)).map((l) => ({
+    id: uid(), key: l.key, title: l.title, cover: { lib: E(l.cover) },
+    questions: l.qs.map(([text, opts, right]) => {
+      const options = opts.map(([emoji, label]) => ({ id: uid(), label, pic: { lib: E(emoji) } }));
+      return { id: uid(), text, audio: null, options, correct: right.map((i) => options[i].id) };
+    }),
+  }));
+}
+/** Add ready-made lessons that this device has not received yet (a lesson the parent deleted stays deleted). */
+function addNewSamples() {
+  const seeded = S.seeded || (S.seeded = []);
+  const fresh = window.SAMPLE_LESSONS.map((l) => l.key).filter((k) => !seeded.includes(k));
+  if (!fresh.length) return 0;
+  S.lessons.push(...sampleLessons(fresh));
+  seeded.push(...fresh);
+  return fresh.length;
 }
 
 /** A question the child can play: text, 2+ options with pictures, at least one correct. */
@@ -310,6 +289,7 @@ const starsHTML = (n, of = 3) => `<div class="stars">${Array.from({ length: of }
 route(/^#\/$/, () => {
   const name = S.settings.childName.trim();
   const lessons = S.lessons.filter((l) => playable(l).length);
+  const games = S.settings.showGames ? GAMES : [];
   app().innerHTML = `
     <div class="topbar"><span class="star-count" title="مجموع النجوم">⭐ ${toArabicDigits(totalStars())}</span><span class="spacer"></span></div>
     <div class="home-hero">
@@ -317,7 +297,15 @@ route(/^#\/$/, () => {
       <h1>${name ? 'أهلاً ' + esc(name) + '!' : 'هيا نلعب!'}</h1>
       <p>اختر لعبة</p>
     </div>
-    ${lessons.length ? `<div class="lesson-grid">${lessons.map((l) => {
+    ${games.length ? `<h2 class="section-title">🎮 ألعاب</h2><div class="lesson-grid games">${games.map((g) => {
+      const st = S.lessonStats['g-' + g.id] || {};
+      return `<button class="lesson-card game-card" data-game="${g.id}">
+        <div class="pic-wrap ${g.iconCls || ''}">${picHTML({ lib: E(g.icon) }, g.title)}</div>
+        <div class="title">${esc(g.title)}</div>
+        ${g.learn ? '<div class="meta">تعلّم الكلمات</div>' : starsHTML(st.best || 0)}
+      </button>`;
+    }).join('')}</div>` : ''}
+    ${lessons.length ? `<h2 class="section-title">📚 دروس</h2><div class="lesson-grid">${lessons.map((l) => {
       const st = S.lessonStats[l.id] || {};
       return `<button class="lesson-card" data-id="${l.id}">
         <div class="pic-wrap">${picHTML(l.cover || (l.questions[0] && l.questions[0].options[0].pic), l.title)}</div>
@@ -325,9 +313,10 @@ route(/^#\/$/, () => {
         ${starsHTML(st.best || 0)}
         <div class="meta">${toArabicDigits(playable(l).length)} سؤال</div>
       </button>`;
-    }).join('')}</div>` : `<div class="empty-state"><div class="pic-wrap">${picHTML({ lib: E('🧸') })}</div>لا توجد ألعاب بعد.<br>اطلب من بابا أو ماما إضافة أسئلة 💕</div>`}
+    }).join('')}</div>` : games.length ? '' : `<div class="empty-state"><div class="pic-wrap">${picHTML({ lib: E('🧸') })}</div>لا توجد ألعاب بعد.<br>اطلب من بابا أو ماما إضافة أسئلة 💕</div>`}
     <button class="icon-btn parent-entry" data-parent aria-label="ولي الأمر" title="ولي الأمر">⚙️</button>`;
-  $$('.lesson-card').forEach((b) => b.onclick = () => { sfx.tap(); go('#/play/' + b.dataset.id); });
+  $$('[data-id]').forEach((b) => b.onclick = () => { sfx.tap(); go('#/play/' + b.dataset.id); });
+  $$('[data-game]').forEach((b) => b.onclick = () => { sfx.tap(); go('#/game/' + b.dataset.game); });
   $('[data-parent]').onclick = () => go('#/parent');
 });
 
@@ -338,14 +327,15 @@ route(/^#\/play\/([^/]+)$/, (id) => {
   if (!lesson) return go('#/');
   let qs = playable(lesson);
   if (S.settings.shuffleQuestions) qs = shuffle(qs);
-  game = { lesson, qs, i: 0, mistakes: 0, firstTry: 0, locked: false };
+  game = { key: lesson.id, again: '#/play/' + lesson.id, qs, i: 0, mistakes: 0, firstTry: 0, locked: false };
   showQuestion();
 });
 
 function showQuestion() {
-  const { lesson, qs, i } = game;
+  const { qs, i } = game;
   const q = qs[i];
-  const opts = (S.settings.shuffleOptions ? shuffle(q.options) : q.options).filter((o) => o.pic);
+  const labels = S.settings.showLabels && !q.hideLabels;
+  const opts = (S.settings.shuffleOptions && !q.keepOrder ? shuffle(q.options) : q.options).filter((o) => o.pic);
   const multi = q.correct.length > 1;
   game.found = new Set();
   game.wrongHere = 0;
@@ -362,9 +352,10 @@ function showQuestion() {
         <h2 class="qtext">${highlight(q.text)}</h2>
         <div class="qcloud pic-wrap">${CLOUD()}</div>
       </div>
-      <div class="qsub"><span class="qnum">${toArabicDigits(i + 1)} / ${toArabicDigits(qs.length)}</span>${multi ? 'اختر كل الصور الصحيحة' : 'اختر الصورة الصحيحة'}</div>
+      <div class="qsub"><span class="qnum">${toArabicDigits(i + 1)} / ${toArabicDigits(qs.length)}</span>${q.sub || (multi ? 'اختر كل الصور الصحيحة' : 'اختر الصورة الصحيحة')}</div>
+      ${q.show ? `<div class="qshow ${q.showCls || ''}">${q.show}</div>` : ''}
       <div class="options cols-${cols}">
-        ${opts.map((o) => `<button class="opt ${S.settings.showLabels && o.label ? '' : 'no-label'}" data-id="${o.id}" aria-label="${esc(o.label)}">
+        ${opts.map((o) => `<button class="opt ${o.cls || ''} ${labels && o.label ? '' : 'no-label'}" data-id="${o.id}" aria-label="${esc(labels ? o.label : '')}">
           <div class="pic-wrap">${picHTML(o.pic, o.label)}</div><div class="shadow"></div>
           <div class="label">${esc(o.label)}</div><div class="ring"></div></button>`).join('')}
       </div>
@@ -388,19 +379,17 @@ const PRAISE = ['أحسنت! 🌟', 'رائع! 🎉', 'ممتاز! 👏', 'شا�
 function answer(btn, q) {
   if (game.locked || btn.classList.contains('correct') || btn.classList.contains('faded')) return;
   const id = btn.dataset.id;
-  const st = S.stats[q.id] || (S.stats[q.id] = { right: 0, wrong: 0, seen: 0 });
+  const st = q.gen ? { right: 0, wrong: 0, seen: 0 } : S.stats[q.id] || (S.stats[q.id] = { right: 0, wrong: 0, seen: 0 });
   if (q.correct.includes(id)) {
     btn.classList.add('correct');
     game.found.add(id);
-    if (game.found.size < q.correct.length) { sfx.tap(); tone([784, 988], { type: 'triangle' }); return; }
+    if (game.found.size < q.correct.length) { tone([784, 988], { type: 'triangle' }); return; }
     game.locked = true;
     st.seen++;
     if (game.wrongHere === 0) { st.right++; game.firstTry++; }
     save();
     sfx.right(); confetti(70);
-    const word = PRAISE[Math.floor(Math.random() * PRAISE.length)];
-    feedback(word, 'good');
-    if (arabicVoice && S.settings.autoSpeak) { stopSpeaking(); const u = new SpeechSynthesisUtterance(word.replace(/[^\u0600-\u06FF ]/g, '')); u.voice = arabicVoice; u.lang = arabicVoice.lang; speechSynthesis.speak(u); }
+    praise();
     $$('.opt').forEach((b) => { if (!b.classList.contains('correct')) b.classList.add('faded'); });
     setTimeout(() => {
       game.locked = false;
@@ -417,25 +406,241 @@ function answer(btn, q) {
   }
 }
 
-function finish() {
-  const { lesson, qs, mistakes } = game;
-  const stars = mistakes === 0 ? 3 : mistakes <= Math.ceil(qs.length / 4) ? 2 : 1;
-  const ls = S.lessonStats[lesson.id] || (S.lessonStats[lesson.id] = { plays: 0, best: 0, last: null });
-  ls.plays++; ls.best = Math.max(ls.best, stars); ls.last = { date: Date.now(), stars, mistakes, total: qs.length };
+function praise() {
+  const word = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+  feedback(word, 'good');
+  say(word);
+}
+/** Say a short phrase with the device's Arabic voice, if there is one. */
+function say(text) {
+  if (!arabicVoice || !S.settings.autoSpeak) return;
+  stopSpeaking();
+  const u = new SpeechSynthesisUtterance(text.replace(/[^\u0600-\u06FF ]/g, ''));
+  u.voice = arabicVoice; u.lang = arabicVoice.lang; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+
+function finish(stars) {
+  const { qs, mistakes } = game;
+  const total = game.total || qs.length;
+  if (!stars) stars = mistakes === 0 ? 3 : mistakes <= Math.ceil(total / 4) ? 2 : 1;
+  const ls = S.lessonStats[game.key] || (S.lessonStats[game.key] = { plays: 0, best: 0, last: null });
+  ls.plays++; ls.best = Math.max(ls.best, stars); ls.last = { date: Date.now(), stars, mistakes, total };
   save();
   sfx.win(); confetti(160);
   const name = S.settings.childName.trim();
+  const again = game.again;
   app().innerHTML = `<div class="done">
     <div class="trophy pic-wrap">${picHTML({ lib: E('🏆') })}</div>
     <h2>${stars === 3 ? 'بطل' : 'أحسنت'}${name ? ' يا ' + esc(name) : ''}!</h2>
     ${starsHTML(stars)}
-    <p class="muted" style="font-size:19px">أجبت على ${toArabicDigits(qs.length)} سؤال${mistakes ? ' — ' + toArabicDigits(game.firstTry) + ' من أول محاولة' : ' بدون أي خطأ!'}</p>
+    <p class="muted" style="font-size:19px">${game.doneText || `أجبت على ${toArabicDigits(total)} سؤال${mistakes ? ' — ' + toArabicDigits(game.firstTry) + ' من أول محاولة' : ' بدون أي خطأ!'}`}</p>
     <div class="row"><button class="btn primary" data-again>🔁 العب مرة أخرى</button><button class="btn" data-home>🏠 الرئيسية</button></div>
   </div>`;
-  if (arabicVoice && S.settings.autoSpeak) { const u = new SpeechSynthesisUtterance(stars === 3 ? 'أنت بطل' : 'أحسنت'); u.voice = arabicVoice; u.lang = arabicVoice.lang; speechSynthesis.speak(u); }
-  $('[data-again]').onclick = () => go('#/play/' + lesson.id);
+  say(stars === 3 ? 'أنت بطل' : 'أحسنت');
+  $('[data-again]').onclick = () => go(again);
   $('[data-home]').onclick = () => go('#/');
   game = null;
+}
+
+/* ================= built-in games (made from the picture library, endless) ================= */
+const GAMES = [
+  { id: 'find', title: 'أين هو؟', icon: '🐶', make: genFind },
+  { id: 'count', title: 'عُدّ معي', icon: '3️⃣', make: genCount },
+  { id: 'colors', title: 'الألوان', icon: '🎨', make: genColors },
+  { id: 'shadow', title: 'لعبة الظل', icon: '🐱', iconCls: 'silhouette', make: genShadow },
+  { id: 'size', title: 'كبير وصغير', icon: '🐘', make: genSize },
+  { id: 'odd', title: 'المختلف', icon: '🧩', make: genOdd },
+  { id: 'collect', title: 'اجمع الصور', icon: '🎈', make: genCollect },
+  { id: 'memory', title: 'لعبة الذاكرة', icon: '🧠', memory: true },
+  { id: 'learn', title: 'بطاقات الكلمات', icon: '📚', learn: true },
+];
+const ROUND = 6;
+const FIND_CATS = ['حيوانات', 'طيور وحيوانات بحرية', 'حشرات', 'فواكه', 'خضروات', 'طعام وشراب', 'ملابس', 'البيت', 'مواصلات', 'طبيعة وطقس', 'ألعاب ورياضة'];
+const EASY_CATS = ['حيوانات', 'طيور وحيوانات بحرية', 'فواكه', 'مواصلات'];
+const catIds = (name) => window.PICTURE_CATEGORIES.find((c) => c.name === name).ids;
+const nameOf = (id) => window.PICTURES[id].n;
+const level = () => Math.min(4, Math.max(2, +S.settings.gameLevel || 3));
+const rand = (a) => a[Math.floor(Math.random() * a.length)];
+const withAl = (n) => (n.includes(' ') || n.startsWith('ال') ? n : 'ال' + n);
+/** Shuffled pictures whose names start differently, so a round never asks to tell «تفاحة» from «تفاحة خضراء». */
+function distinct(ids, n, taken = []) {
+  const seen = new Set(taken.map((id) => nameOf(id).split(' ')[0]));
+  const out = [];
+  for (const id of shuffle(ids)) {
+    const w = nameOf(id).split(' ')[0];
+    if (seen.has(w)) continue;
+    seen.add(w); out.push(id);
+    if (out.length === n) break;
+  }
+  return out;
+}
+/** A made-up question: items are [pictureId, extra option class]; right holds the indexes of right answers. */
+function gq(text, items, right, extra = {}) {
+  const options = items.map(([pid, cls]) => ({ id: uid(), label: nameOf(pid), pic: { lib: pid }, cls: cls || '' }));
+  return { id: 'g' + uid(), gen: true, hideLabels: true, audio: null, text, options, correct: right.map((i) => options[i].id), ...extra };
+}
+const bigPic = (pid, cls = '') => `<div class="pic-wrap ${cls}">${picHTML({ lib: pid })}</div>`;
+
+function genFind() {
+  const n = level(), used = [];
+  return Array.from({ length: ROUND }, () => {
+    const ids = distinct(catIds(rand(FIND_CATS)).filter((id) => !used.includes(id)), n);
+    used.push(ids[0]);
+    return gq(`أين *${withAl(nameOf(ids[0]))}*؟`, ids.map((id) => [id]), [0], { sub: 'اسمع واضغط على الصورة' });
+  });
+}
+function genCount() {
+  const n = level(), max = n === 4 ? 5 : 3;
+  const nums = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'].map(E);
+  const things = [...catIds('فواكه'), ...catIds('حيوانات').slice(0, 12)];
+  let last = 0;
+  return Array.from({ length: ROUND }, () => {
+    let k;
+    do k = 1 + Math.floor(Math.random() * max); while (k === last && max > 1);
+    last = k;
+    const thing = rand(things);
+    const others = shuffle([...Array(max).keys()].map((x) => x + 1).filter((x) => x !== k)).slice(0, n - 1);
+    const choice = [k, ...others].sort((a, b) => a - b);
+    return gq('كم صورة ترى؟ *عُدّ معي*', choice.map((x) => [nums[x - 1]]), [choice.indexOf(k)],
+      { show: Array.from({ length: k }, () => bigPic(thing)).join(''), sub: 'عُدّ الصور واختر الرقم', keepOrder: true });
+  });
+}
+const COLOR_CIRCLES = [['🔴', 'الأحمر'], ['🟡', 'الأصفر'], ['🟢', 'الأخضر'], ['🔵', 'الأزرق'], ['🟠', 'البرتقالي'], ['🟣', 'البنفسجي'], ['⚫', 'الأسود'], ['⚪', 'الأبيض'], ['🟤', 'البني']];
+const COLOR_THINGS = { 'الأحمر': ['🍎', '🍓', '🍒', '🚒', '🍅', '❤️'], 'الأصفر': ['🍌', '🌻', '🍋', '🐤', '🧀'], 'الأخضر': ['🥒', '🥦', '🐸', '🍏', '🌵', '🥬'],
+  'الأزرق': ['🐳', '🐬', '💧', '🔷'], 'البرتقالي': ['🍊', '🥕', '🦊'], 'البنفسجي': ['🍇', '🍆'] };
+function genColors() {
+  const n = level();
+  const basic = COLOR_CIRCLES.slice(0, n === 4 ? 9 : 6);
+  return Array.from({ length: ROUND }, (_, i) => {
+    if (i % 2 === 0) {
+      const set = shuffle(basic).slice(0, n);
+      return gq(`أين اللون *${set[0][1]}*؟`, set.map(([e]) => [E(e)]), [0]);
+    }
+    const cols = shuffle(Object.keys(COLOR_THINGS)).slice(0, n);
+    return gq(`أي شيء لونه *${cols[0]}*؟`, cols.map((c) => [E(rand(COLOR_THINGS[c]))]), [0]);
+  });
+}
+function genShadow() {
+  const n = level(), used = [];
+  return Array.from({ length: ROUND }, () => {
+    const ids = distinct(catIds(rand(EASY_CATS)).filter((id) => !used.includes(id)), n);
+    used.push(ids[0]);
+    return gq('أين *ظلّ* هذه الصورة؟', ids.map((id) => [id, 'silhouette']), [0], { show: bigPic(ids[0]), showCls: 'big', sub: 'طابق الصورة مع ظلّها' });
+  });
+}
+function genSize() {
+  const n = Math.min(3, level());
+  const sizes = n === 3 ? ['sz-s', 'sz-m', 'sz-l'] : ['sz-s', 'sz-l'];
+  return Array.from({ length: ROUND }, (_, i) => {
+    const pid = rand(catIds(rand(EASY_CATS)));
+    const big = i % 2 === 0;
+    return gq(big ? 'أين *الكبير*؟' : 'أين *الصغير*؟', sizes.map((c) => [pid, c]), [big ? sizes.length - 1 : 0]);
+  });
+}
+function genOdd() {
+  const n = level();
+  return Array.from({ length: ROUND }, () => {
+    const [ca, cb] = shuffle(EASY_CATS.concat(['خضروات', 'ملابس'])).slice(0, 2);
+    const a = rand(catIds(ca)), b = rand(catIds(cb));
+    return gq('أي صورة *مختلفة*؟', [[b], ...Array.from({ length: n - 1 }, () => [a])], [0], { sub: 'ابحث عن الصورة التي لا تشبه الباقي' });
+  });
+}
+function genCollect() {
+  const n = level(), total = { 2: 4, 3: 6, 4: 9 }[n], hits = n === 4 ? 3 : 2;
+  return Array.from({ length: 4 }, () => {
+    const [t, ...rest] = distinct(catIds(rand(EASY_CATS)), 1 + Math.min(3, total - hits));
+    const items = [...Array(hits).fill(t), ...Array.from({ length: total - hits }, (_, i) => rest[i % rest.length])];
+    return gq(`اضغط على كل صور *${withAl(nameOf(t))}*`, items.map((id) => [id]), items.map((id, i) => (id === t ? i : -1)).filter((i) => i >= 0),
+      { sub: `ابحث عن ${toArabicDigits(hits)} صور` });
+  });
+}
+
+route(/^#\/game\/([a-z]+)$/, (id) => {
+  const g = GAMES.find((x) => x.id === id);
+  if (!g) return go('#/');
+  if (g.learn) return showLearn();
+  if (g.memory) return showMemory();
+  game = { key: 'g-' + id, again: '#/game/' + id, qs: g.make(), i: 0, mistakes: 0, firstTry: 0, locked: false };
+  showQuestion();
+});
+
+/* ---------- memory: turn over two cards, find the pairs ---------- */
+function showMemory() {
+  const pairs = { 2: 3, 3: 4, 4: 6 }[level()];
+  const ids = distinct(catIds(rand(EASY_CATS)), pairs);
+  const cards = shuffle([...ids, ...ids]);
+  game = { key: 'g-memory', again: '#/game/memory', qs: [], total: pairs, mistakes: 0, firstTry: 0, open: [], matched: 0, locked: false };
+  const cols = cards.length <= 6 ? 3 : 4;
+  app().innerHTML = `
+    <div class="play-top"><button class="icon-btn" data-home aria-label="الرئيسية">🏠</button>
+      <div class="progress"><div style="width:0%"></div></div></div>
+    <section class="qcard">
+      <div class="qcard-head"><div class="qbadge">؟</div><h2 class="qtext">اقلب بطاقتين وابحث عن <mark>الصورتين المتشابهتين</mark></h2><div class="qcloud pic-wrap">${CLOUD()}</div></div>
+      <div class="mem-grid" style="--c:${cols}">${cards.map((pid, i) => `<button class="mem-card" data-i="${i}" data-p="${pid}" aria-label="بطاقة">
+        <div class="mem-in"><div class="mem-back">؟</div><div class="mem-front pic-wrap">${picHTML({ lib: pid })}</div></div></button>`).join('')}</div>
+    </section>`;
+  $('[data-home]').onclick = () => go('#/');
+  say('ابحث عن الصورتين المتشابهتين');
+  $$('.mem-card').forEach((c) => c.onclick = () => {
+    if (game.locked || c.classList.contains('open')) return;
+    c.classList.add('open'); sfx.tap();
+    game.open.push(c);
+    if (game.open.length < 2) return;
+    const [a, b] = game.open;
+    game.open = [];
+    if (a.dataset.p === b.dataset.p) {
+      a.classList.add('done'); b.classList.add('done');
+      game.matched++;
+      $('.progress > div').style.width = (game.matched / pairs) * 100 + '%';
+      setTimeout(() => {
+        if (!game) return;
+        sfx.right();
+        if (game.matched === pairs) {
+          const m = game.mistakes;
+          game.doneText = `وجدت كل الأزواج (${toArabicDigits(pairs)})!`;
+          confetti(80);
+          setTimeout(() => finish(m <= pairs ? 3 : m <= pairs * 2 ? 2 : 1), 900);
+        } else { confetti(40); praise(); }
+      }, 300);
+    } else {
+      game.mistakes++; game.locked = true;
+      setTimeout(() => { a.classList.remove('open'); b.classList.remove('open'); if (game) game.locked = false; }, 1000);
+    }
+  });
+}
+
+/* ---------- word cards: look, listen, learn (no score) ---------- */
+let learnCat = 0, learnIdx = 0;
+function showLearn() {
+  const cats = window.PICTURE_CATEGORIES;
+  const draw = () => {
+    const ids = cats[learnCat].ids;
+    learnIdx = (learnIdx + ids.length) % ids.length;
+    const pid = ids[learnIdx];
+    app().innerHTML = `
+      <div class="play-top"><button class="icon-btn" data-home aria-label="الرئيسية">🏠</button>
+        <div class="progress"><div style="width:${((learnIdx + 1) / ids.length) * 100}%"></div></div></div>
+      <div class="chips">${cats.map((c, i) => `<button data-cat="${i}" class="${i === learnCat ? 'on' : ''}">${esc(c.name)}</button>`).join('')}</div>
+      <section class="qcard learn">
+        <button class="learn-pic pic-wrap" data-say aria-label="${esc(nameOf(pid))}">${picHTML({ lib: pid })}</button>
+        <div class="learn-name">${esc(nameOf(pid))}</div>
+        <div class="row learn-nav">
+          <button class="icon-btn" data-prev aria-label="السابق">➡️</button>
+          ${arabicVoice ? '<button class="icon-btn" data-say aria-label="اسمع">🔊</button>' : ''}
+          <button class="icon-btn" data-next aria-label="التالي">⬅️</button>
+        </div>
+      </section>`;
+    $('[data-home]').onclick = () => go('#/');
+    $$('[data-cat]').forEach((b) => b.onclick = () => { learnCat = +b.dataset.cat; learnIdx = 0; draw(); });
+    $$('[data-say]').forEach((b) => b.onclick = () => { const p = $('.learn-pic'); p.classList.remove('bounce'); void p.offsetWidth; p.classList.add('bounce'); sfx.tap(); say(nameOf(pid)); });
+    // Right-to-left: ⬅️ (on the left) goes forward, ➡️ goes back.
+    $('[data-next]').onclick = () => { learnIdx++; draw(); };
+    $('[data-prev]').onclick = () => { learnIdx--; draw(); };
+    $('.chips .on').scrollIntoView({ inline: 'center', block: 'nearest' });
+    setTimeout(() => say(nameOf(pid)), 200);
+  };
+  draw();
 }
 
 /* ================= parent area ================= */
@@ -730,7 +935,7 @@ route(/^#\/parent\/report$/, () => {
       <div class="stat"><b>${toArabicDigits(totalStars())}</b>نجمة</div>
       <div class="stat"><b>${seen ? toArabicDigits(Math.round((right / seen) * 100)) + '٪' : '—'}</b>صحيح من أول محاولة</div>
     </div></div>
-    <div class="panel"><h3>الدروس</h3><div class="list">${S.lessons.map((l) => {
+    <div class="panel"><h3>الدروس والألعاب</h3><div class="list">${[...GAMES.filter((g) => !g.learn).map((g) => ({ id: 'g-' + g.id, title: '🎮 ' + g.title })), ...S.lessons].map((l) => {
       const s = S.lessonStats[l.id];
       return `<div class="row"><b style="flex:1">${esc(l.title)}</b>${s ? `${starsHTML(s.best)}<span class="muted">${toArabicDigits(s.plays)} مرة${s.last ? ' — آخر مرة ' + new Date(s.last.date).toLocaleDateString('ar') : ''}</span>` : '<span class="muted">لم يُلعب بعد</span>'}</div>`;
     }).join('')}</div></div>
@@ -761,6 +966,12 @@ route(/^#\/parent\/settings$/, () => {
       <div class="field"><label for="an">اسم المعدّ (يظهر في الأوراق المطبوعة)</label><input id="an" type="text" value="${esc(s.authorName)}" maxlength="40"></div>
     </div>
     <div class="panel">
+      <div class="field"><label for="lv">صعوبة الألعاب الجاهزة</label>
+        <select id="lv">${[[2, 'سهل جدًا — صورتان (عمر سنتين)'], [3, 'متوسط — ٣ صور (عمر ٣ سنوات)'], [4, 'أصعب — ٤ صور (عمر ٤–٥ سنوات)']]
+          .map(([v, t]) => `<option value="${v}" ${level() === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${sw('showGames', 'إظهار الألعاب الجاهزة في الصفحة الرئيسية', 'أين هو، عُدّ معي، الألوان، الظل، الذاكرة…')}
+    </div>
+    <div class="panel">
       ${sw('shuffleOptions', 'خلط ترتيب الصور', 'حتى لا يحفظ الطفل مكان الإجابة')}
       ${sw('shuffleQuestions', 'خلط ترتيب الأسئلة')}
       ${sw('showLabels', 'إظهار أسماء الصور', 'أطفئها لتدريب الطفل على التعرّف من الصورة فقط')}
@@ -784,6 +995,7 @@ route(/^#\/parent\/settings$/, () => {
   bindTabs();
   $$('[data-k]').forEach((c) => c.onchange = () => { s[c.dataset.k] = c.checked; save(); });
   $('#cn').oninput = (e) => { s.childName = e.target.value; save(); };
+  $('#lv').onchange = (e) => { s.gameLevel = +e.target.value; save(); };
   $('#an').oninput = (e) => { s.authorName = e.target.value; save(); };
   const inst = $('[data-install]');
   if (inst) inst.onclick = async () => {
@@ -793,7 +1005,7 @@ route(/^#\/parent\/settings$/, () => {
   };
   $('[data-backup]').onclick = () => exportData(S.lessons, 'نسخة-احتياطية-' + new Date().toISOString().slice(0, 10), true);
   $('[data-restore]').onclick = () => importFile();
-  $('[data-samples]').onclick = () => { S.lessons.push(...sampleLessons()); save(); toast('تمت إضافة الدروس النموذجية'); };
+  $('[data-samples]').onclick = () => { S.lessons.push(...sampleLessons()); save(); toast('تمت إضافة الدروس الجاهزة'); };
 });
 
 /* ---------- export / import ---------- */
@@ -871,10 +1083,15 @@ async function printLesson(l) {
 async function start() {
   try {
     const saved = await DB.get('kv', 'state');
-    if (saved) S = { ...S, ...saved, settings: { ...DEFAULT_SETTINGS, ...saved.settings } };
-    else { S.lessons = sampleLessons(); await save(true); }
+    if (saved) {
+      S = { ...S, ...saved, settings: { ...DEFAULT_SETTINGS, ...saved.settings } };
+      // Devices from before content.js already have the first three lessons.
+      if (!S.seeded) S.seeded = ['animals-1', 'around-1', 'food-1'];
+    }
+    if (addNewSamples() || !saved) await save(true);
   } catch (e) {
     S.lessons = sampleLessons();
+    S.seeded = window.SAMPLE_LESSONS.map((l) => l.key);
     toast('التخزين غير متاح في هذا الوضع — لن تُحفظ التغييرات', 4000);
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

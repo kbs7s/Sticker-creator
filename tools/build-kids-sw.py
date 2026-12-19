@@ -4,7 +4,7 @@ Run after changing any file in kids-quiz/:  python3 tools/build-kids-sw.py"""
 import os, hashlib
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kids-quiz')
 os.chdir(root)
-files = ['index.html', 'style.css', 'app.js', 'pictures.js', 'manifest.webmanifest']
+files = ['index.html', 'style.css', 'app.js', 'pictures.js', 'content.js', 'manifest.webmanifest']
 files += ['icons/' + f for f in sorted(os.listdir('icons'))]
 files += ['fonts/' + f for f in sorted(os.listdir('fonts')) if f.endswith('.woff2')]
 h = hashlib.sha1()
