@@ -93,5 +93,7 @@ All libraries and fonts are bundled in the repo, so the app works fully offline 
 **التثبيت:** افتح `…/kids-quiz/` مرة واحدة مع الإنترنت، ثم:
 أندرويد/كروم/إيدج: ⋮ ← «تثبيت التطبيق». آيفون/آيباد: Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية». بعدها تعمل بدون إنترنت.
 
-بعد تعديل أي ملف في `kids-quiz/` شغّل `python3 tools/build-kids-sw.py`. مكتبة الصور تُولَّد بـ `tools/build-kids-icons.py` من حزمة `@twemoji/svg`.
+**نسخة ملف واحد محلي:** `kids-quiz/اختر-الصورة.html` يحتوي اللعبة كاملة (الصور والخطوط والكود). انسخه إلى أي جهاز وافتحه بالمتصفح مباشرة، بدون إنترنت وبدون خادم.
+
+بعد تعديل أي ملف في `kids-quiz/` شغّل `python3 tools/build-kids-sw.py` و `python3 tools/build-kids-single.py`. مكتبة الصور تُولَّد بـ `tools/build-kids-icons.py` من حزمة `@twemoji/svg`.
 الرسوم: [Twemoji](https://github.com/jdecked/twemoji) — CC-BY 4.0.

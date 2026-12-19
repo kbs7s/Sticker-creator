@@ -30,6 +30,8 @@ jobs:
           python3 tools/build-sw.py
           git diff --exit-code sw.js || (echo "::error::Run 'python3 tools/build-sw.py' and commit sw.js" && exit 1)
           python3 tools/build-kids-sw.py
+          python3 tools/build-kids-single.py
+          git diff --exit-code kids-quiz/ || (echo "::error::Run 'python3 tools/build-kids-single.py' and commit" && exit 1)
           git diff --exit-code kids-quiz/sw.js || (echo "::error::Run 'python3 tools/build-kids-sw.py' and commit kids-quiz/sw.js" && exit 1)
       - run: npx playwright test
       - uses: actions/upload-artifact@v4
