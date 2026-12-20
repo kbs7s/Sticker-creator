@@ -34,7 +34,8 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const toArabicDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 /** Picture id of an emoji in the built-in library. */
-const E = (emoji) => 'e' + [...emoji].map((c) => c.codePointAt(0).toString(16)).filter((c) => c !== 'fe0f').join('-');
+/** Library id of an emoji; drawn pictures (shapes sh-…, color spots c-…) are already ids. */
+const E = (emoji) => /^(sh|c)-/.test(emoji) ? emoji : 'e' + [...emoji].map((c) => c.codePointAt(0).toString(16)).filter((c) => c !== 'fe0f').join('-');
 
 function toast(msg, ms = 2200) {
   const t = $('#toast');
@@ -62,10 +63,12 @@ function save(now) {
 /** Ready-made lessons from content.js; `keys` limits them to the ones not yet added on this device. */
 function sampleLessons(keys) {
   return window.SAMPLE_LESSONS.filter((l) => !keys || keys.includes(l.key)).map((l) => ({
-    id: uid(), key: l.key, title: l.title, cover: { lib: E(l.cover) },
-    questions: l.qs.map(([text, opts, right]) => {
+    id: uid(), key: l.key, title: l.title, cover: { lib: E(l.cover) }, hideLabels: !!l.hideLabels, keepOrder: !!l.keepOrder,
+    questions: l.qs.map(([text, opts, right, show]) => {
       const options = opts.map(([emoji, label]) => ({ id: uid(), label, pic: { lib: E(emoji) } }));
-      return { id: uid(), text, audio: null, options, correct: right.map((i) => options[i].id) };
+      const q = { id: uid(), text, audio: null, options, correct: right.map((i) => options[i].id) };
+      if (show) { const [e, n] = Array.isArray(show) ? show : [show, 1]; q.pic = { lib: E(e) }; q.picCount = n; }
+      return q;
     }),
   }));
 }
@@ -116,6 +119,8 @@ function highlight(text) {
   return esc(text).replace(/\*([^*]+)\*/g, '<mark>$1</mark>');
 }
 const plain = (text) => text.replace(/\*/g, '');
+/** The optional picture inside a question (repeated picCount times, for counting questions). */
+const qPicHTML = (q) => (q.pic ? `<div class="qshow ${(q.picCount || 1) > 1 ? '' : 'big'}">${Array.from({ length: q.picCount || 1 }, () => `<div class="pic-wrap">${picHTML(q.pic)}</div>`).join('')}</div>` : '');
 
 /** Shrink a photo to at most 600px so hundreds fit on the device. */
 async function compressImage(file) {
@@ -274,7 +279,7 @@ async function render() {
   }
   for (const [re, fn] of routes) {
     const m = h.match(re);
-    if (m) { window.scrollTo(0, 0); await fn(...m.slice(1).map(decodeURIComponent)); hydrate($('#app')); return; }
+    if (m) { window.scrollTo(0, 0); await fn(...m.slice(1).map((x) => (x === undefined ? x : decodeURIComponent(x)))); hydrate($('#app')); return; }
   }
   location.replace('#/');
 }
@@ -327,15 +332,15 @@ route(/^#\/play\/([^/]+)$/, (id) => {
   if (!lesson) return go('#/');
   let qs = playable(lesson);
   if (S.settings.shuffleQuestions) qs = shuffle(qs);
-  game = { key: lesson.id, again: '#/play/' + lesson.id, qs, i: 0, mistakes: 0, firstTry: 0, locked: false };
+  game = { key: lesson.id, again: '#/play/' + lesson.id, hideLabels: lesson.hideLabels, keepOrder: lesson.keepOrder, qs, i: 0, mistakes: 0, firstTry: 0, locked: false };
   showQuestion();
 });
 
 function showQuestion() {
   const { qs, i } = game;
   const q = qs[i];
-  const labels = S.settings.showLabels && !q.hideLabels;
-  const opts = (S.settings.shuffleOptions && !q.keepOrder ? shuffle(q.options) : q.options).filter((o) => o.pic);
+  const labels = S.settings.showLabels && !q.hideLabels && !game.hideLabels;
+  const opts = (S.settings.shuffleOptions && !q.keepOrder && !game.keepOrder ? shuffle(q.options) : q.options).filter((o) => o.pic);
   const multi = q.correct.length > 1;
   game.found = new Set();
   game.wrongHere = 0;
@@ -353,7 +358,7 @@ function showQuestion() {
         <div class="qcloud pic-wrap">${CLOUD()}</div>
       </div>
       <div class="qsub"><span class="qnum">${toArabicDigits(i + 1)} / ${toArabicDigits(qs.length)}</span>${q.sub || (multi ? 'اختر كل الصور الصحيحة' : 'اختر الصورة الصحيحة')}</div>
-      ${q.show ? `<div class="qshow ${q.showCls || ''}">${q.show}</div>` : ''}
+      ${q.show ? `<div class="qshow ${q.showCls || ''}">${q.show}</div>` : qPicHTML(q)}
       <div class="options cols-${cols}">
         ${opts.map((o) => `<button class="opt ${o.cls || ''} ${labels && o.label ? '' : 'no-label'}" data-id="${o.id}" aria-label="${esc(labels ? o.label : '')}">
           <div class="pic-wrap">${picHTML(o.pic, o.label)}</div><div class="shadow"></div>
@@ -391,7 +396,9 @@ function answer(btn, q) {
     sfx.right(); confetti(70);
     praise();
     $$('.opt').forEach((b) => { if (!b.classList.contains('correct')) b.classList.add('faded'); });
+    const g = game;
     setTimeout(() => {
+      if (game !== g) return; // the child left this game during the pause
       game.locked = false;
       game.i++;
       if (game.i < game.qs.length) showQuestion(); else finish();
@@ -448,6 +455,7 @@ const GAMES = [
   { id: 'find', title: 'أين هو؟', icon: '🐶', make: genFind },
   { id: 'count', title: 'عُدّ معي', icon: '3️⃣', make: genCount },
   { id: 'colors', title: 'الألوان', icon: '🎨', make: genColors },
+  { id: 'shapes', title: 'الأشكال', icon: 'sh-star', make: genShapes },
   { id: 'shadow', title: 'لعبة الظل', icon: '🐱', iconCls: 'silhouette', make: genShadow },
   { id: 'size', title: 'كبير وصغير', icon: '🐘', make: genSize },
   { id: 'odd', title: 'المختلف', icon: '🧩', make: genOdd },
@@ -482,10 +490,13 @@ function gq(text, items, right, extra = {}) {
 }
 const bigPic = (pid, cls = '') => `<div class="pic-wrap ${cls}">${picHTML({ lib: pid })}</div>`;
 
-function genFind() {
+function genFind(topic = FIND_TOPICS[0]) {
   const n = level(), used = [];
   return Array.from({ length: ROUND }, () => {
-    const ids = distinct(catIds(rand(FIND_CATS)).filter((id) => !used.includes(id)), n);
+    // «كل شيء» takes each question from one category, so its pictures belong together.
+    const pool = topic === FIND_TOPICS[0] ? catIds(rand(FIND_CATS)) : topicIds(topic);
+    let ids = distinct(pool.filter((id) => !used.includes(id)), n);
+    if (ids.length < n) ids = distinct(pool, n);
     used.push(ids[0]);
     return gq(`أين *${withAl(nameOf(ids[0]))}*؟`, ids.map((id) => [id]), [0], { sub: 'اسمع واضغط على الصورة' });
   });
@@ -506,12 +517,12 @@ function genCount() {
       { show: Array.from({ length: k }, () => bigPic(thing)).join(''), sub: 'عُدّ الصور واختر الرقم', keepOrder: true });
   });
 }
-const COLOR_CIRCLES = [['🔴', 'الأحمر'], ['🟡', 'الأصفر'], ['🟢', 'الأخضر'], ['🔵', 'الأزرق'], ['🟠', 'البرتقالي'], ['🟣', 'البنفسجي'], ['⚫', 'الأسود'], ['⚪', 'الأبيض'], ['🟤', 'البني']];
+const COLOR_CIRCLES = [['🔴', 'الأحمر'], ['🟡', 'الأصفر'], ['🟢', 'الأخضر'], ['🔵', 'الأزرق'], ['🟠', 'البرتقالي'], ['c-pink', 'الوردي'], ['🟣', 'البنفسجي'], ['⚫', 'الأسود'], ['⚪', 'الأبيض'], ['🟤', 'البني'], ['c-gray', 'الرمادي']];
 const COLOR_THINGS = { 'الأحمر': ['🍎', '🍓', '🍒', '🚒', '🍅', '❤️'], 'الأصفر': ['🍌', '🌻', '🍋', '🐤', '🧀'], 'الأخضر': ['🥒', '🥦', '🐸', '🍏', '🌵', '🥬'],
   'الأزرق': ['🐳', '🐬', '💧', '🔷'], 'البرتقالي': ['🍊', '🥕', '🦊'], 'البنفسجي': ['🍇', '🍆'] };
 function genColors() {
   const n = level();
-  const basic = COLOR_CIRCLES.slice(0, n === 4 ? 9 : 6);
+  const basic = COLOR_CIRCLES.slice(0, n === 4 ? 11 : 6);
   return Array.from({ length: ROUND }, (_, i) => {
     if (i % 2 === 0) {
       const set = shuffle(basic).slice(0, n);
@@ -521,6 +532,45 @@ function genColors() {
     return gq(`أي شيء لونه *${cols[0]}*؟`, cols.map((c) => [E(rand(COLOR_THINGS[c]))]), [0]);
   });
 }
+/** «أين الدائرة؟»; at the hardest level shape and color together: «أين المربع الأحمر؟» */
+function genShapes() {
+  const n = level(), all = window.SHAPES.shapes;
+  const shapes = n === 4 ? all : all.filter((x) => ['circle', 'square', 'triangle', 'star', 'heart', 'rectangle'].includes(x.id));
+  const def = (x) => 'ال' + x.n.split(' ').join(' ال');
+  let last;
+  return Array.from({ length: ROUND }, () => {
+    let set;
+    do set = shuffle(shapes).slice(0, n); while (set[0] === last);
+    last = set[0];
+    if (n < 4) return gq(`أين *${def(set[0])}*؟`, set.map((x) => ['sh-' + x.id]), [0]);
+    const cols = shuffle(window.SHAPES.colors).slice(0, 2);
+    const t = set[0], c = cols[0];
+    const items = [[`sh-${t.id}-${c.id}`], [`sh-${t.id}-${cols[1].id}`], [`sh-${set[1].id}-${c.id}`], [`sh-${set[2].id}-${cols[1].id}`]];
+    return gq(`أين *${def(t)} ${'ال' + (t.fem ? c.f : c.m)}*؟`, items, [0]);
+  });
+}
+/** Topics for «أين هو؟». */
+const bodyAndFeelings = () => catIds('جسم الإنسان ومشاعر');
+const FIND_TOPICS = [
+  { name: 'كل شيء', icon: '🎲', cats: FIND_CATS },
+  { name: 'الحيوانات', icon: '🐶', cats: ['حيوانات', 'طيور وحيوانات بحرية', 'حشرات'] },
+  { name: 'جسمي', icon: '👂', ids: () => bodyAndFeelings().slice(0, bodyAndFeelings().indexOf(E('😀'))) },
+  { name: 'المشاعر', icon: '😀', ids: () => bodyAndFeelings().slice(bodyAndFeelings().indexOf(E('😀'))) },
+  { name: 'الألوان', icon: '🎨', ids: () => COLOR_CIRCLES.map(([e]) => E(e)) },
+  { name: 'الأشكال', icon: 'sh-triangle', cats: ['أشكال'] },
+  { name: 'المواصلات', icon: '🚌', cats: ['مواصلات'] },
+  { name: 'الفواكه والخضار', icon: '🍎', cats: ['فواكه', 'خضروات'] },
+  { name: 'الطعام', icon: '🍞', cats: ['طعام وشراب'] },
+  { name: 'الملابس', icon: '👕', cats: ['ملابس'] },
+  { name: 'البيت', icon: '🛏️', cats: ['البيت'] },
+  { name: 'أشياء يومية', icon: '🛒', cats: ['أشياء يومية'] },
+  { name: 'المدرسة', icon: '✏️', cats: ['المدرسة'] },
+  { name: 'الطبيعة والطقس', icon: '🌈', cats: ['طبيعة وطقس'] },
+  { name: 'الناس والمهن', icon: '👨‍⚕️', cats: ['ناس ومهن'] },
+  { name: 'ألعاب ورياضة', icon: '⚽', cats: ['ألعاب ورياضة'] },
+];
+const topicIds = (t) => (t.ids ? t.ids() : [...new Set(t.cats.flatMap(catIds))]);
+
 function genShadow() {
   const n = level(), used = [];
   return Array.from({ length: ROUND }, () => {
@@ -556,14 +606,27 @@ function genCollect() {
   });
 }
 
-route(/^#\/game\/([a-z]+)$/, (id) => {
+route(/^#\/game\/([a-z]+)(?:\/(\d+))?$/, (id, topic) => {
   const g = GAMES.find((x) => x.id === id);
   if (!g) return go('#/');
   if (g.learn) return showLearn();
   if (g.memory) return showMemory();
-  game = { key: 'g-' + id, again: '#/game/' + id, qs: g.make(), i: 0, mistakes: 0, firstTry: 0, locked: false };
+  if (id === 'find' && topic === undefined) return showTopics();
+  const qs = id === 'find' ? genFind(FIND_TOPICS[+topic] || FIND_TOPICS[0]) : g.make();
+  game = { key: 'g-' + id, again: location.hash, qs, i: 0, mistakes: 0, firstTry: 0, locked: false };
   showQuestion();
 });
+
+/* ---------- topic picker of «أين هو؟» ---------- */
+function showTopics() {
+  app().innerHTML = `
+    <div class="topbar"><button class="icon-btn" data-home aria-label="الرئيسية">🏠</button><h1>أين هو؟ اختر موضوعًا</h1></div>
+    <div class="lesson-grid topics">${FIND_TOPICS.map((t, i) => `<button class="lesson-card game-card" data-topic="${i}">
+      <div class="pic-wrap">${picHTML({ lib: E(t.icon) }, t.name)}</div><div class="title">${esc(t.name)}</div></button>`).join('')}</div>`;
+  $('[data-home]').onclick = () => go('#/');
+  $$('[data-topic]').forEach((b) => b.onclick = () => { sfx.tap(); go('#/game/find/' + b.dataset.topic); });
+  say('اختر موضوعًا');
+}
 
 /* ---------- memory: turn over two cards, find the pairs ---------- */
 function showMemory() {
@@ -589,23 +652,24 @@ function showMemory() {
     if (game.open.length < 2) return;
     const [a, b] = game.open;
     game.open = [];
+    const g = game;
     if (a.dataset.p === b.dataset.p) {
       a.classList.add('done'); b.classList.add('done');
       game.matched++;
       $('.progress > div').style.width = (game.matched / pairs) * 100 + '%';
       setTimeout(() => {
-        if (!game) return;
+        if (game !== g) return;
         sfx.right();
         if (game.matched === pairs) {
           const m = game.mistakes;
           game.doneText = `وجدت كل الأزواج (${toArabicDigits(pairs)})!`;
           confetti(80);
-          setTimeout(() => finish(m <= pairs ? 3 : m <= pairs * 2 ? 2 : 1), 900);
+          setTimeout(() => game === g && finish(m <= pairs ? 3 : m <= pairs * 2 ? 2 : 1), 900);
         } else { confetti(40); praise(); }
       }, 300);
     } else {
       game.mistakes++; game.locked = true;
-      setTimeout(() => { a.classList.remove('open'); b.classList.remove('open'); if (game) game.locked = false; }, 1000);
+      setTimeout(() => { a.classList.remove('open'); b.classList.remove('open'); if (game === g) game.locked = false; }, 1000);
     }
   });
 }
@@ -695,6 +759,8 @@ route(/^#\/parent\/lesson\/([^/]+)$/, (id) => {
         <button class="pic-btn" data-cover style="width:96px;height:96px;border-radius:18px;background:var(--pink-bg);padding:8px" aria-label="صورة الدرس">${picHTML(l.cover)}</button>
         <div class="field grow" style="flex:1;min-width:180px"><label for="lt">اسم الدرس</label><input id="lt" type="text" value="${esc(l.title)}" maxlength="40"><small>اضغط على الصورة لتغيير صورة الدرس</small></div>
       </div>
+      <label class="switch"><span>إخفاء أسماء الصور في هذا الدرس<br><small class="muted">مفيد عندما يكشف الاسم الإجابة، مثل «أين الدائرة؟»</small></span><input type="checkbox" data-lflag="hideLabels" ${l.hideLabels ? 'checked' : ''}></label>
+      <label class="switch"><span>عدم خلط ترتيب الصور<br><small class="muted">مثل الأرقام ١، ٢، ٣</small></span><input type="checkbox" data-lflag="keepOrder" ${l.keepOrder ? 'checked' : ''}></label>
       <div class="row">
         <button class="btn" data-print>🖨️ طباعة كأوراق عمل</button>
         <button class="btn" data-export>📤 مشاركة الدرس</button>
@@ -719,6 +785,7 @@ route(/^#\/parent\/lesson\/([^/]+)$/, (id) => {
     }).join('') || '<div class="empty-state">لا توجد أسئلة بعد</div>'}</div>`;
   $('[data-back]').onclick = () => go('#/parent');
   $('#lt').oninput = (e) => { l.title = e.target.value; save(); };
+  $$('[data-lflag]').forEach((c) => c.onchange = () => { l[c.dataset.lflag] = c.checked; save(); });
   $('[data-cover]').onclick = () => pickPicture((pic) => { l.cover = pic; save(); render(); });
   $('[data-play]').onclick = () => playable(l).length ? go('#/play/' + l.id) : toast('أضف سؤالاً مكتملاً أولاً');
   $('[data-print]').onclick = () => printLesson(l);
@@ -774,6 +841,13 @@ route(/^#\/parent\/q\/([^/]+)\/([^/]+)$/, (lid, qid) => {
         <div class="field"><label for="qt">نص السؤال</label>
           <textarea id="qt" maxlength="160">${esc(q.text)}</textarea>
           <small>ضع الكلمة المهمة بين نجمتين لتظهر باللون الأحمر، مثال: أي من هذه الحيوانات *يعيش في البيت*؟</small></div>
+        <div class="field"><span class="lbl">صورة داخل السؤال (اختياري)</span>
+          <div class="row">
+            <button class="pic-btn qpic-btn" data-qpic aria-label="صورة السؤال">${q.pic ? picHTML(q.pic) : '<div class="pic-empty">＋</div>'}</button>
+            ${q.pic ? `<label class="row" style="gap:6px">عدد المرات <select data-qcount style="width:auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${(q.picCount || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+              <button class="btn danger" data-qpicrm>إزالة</button>` : ''}
+          </div>
+          <small>مثل: «ما لون <b>الموزة</b>؟» مع صورة موزة، أو «كم تفاحة؟» مع ٣ تفاحات.</small></div>
         <div class="field"><span class="lbl">صوت السؤال (اختياري)</span>
           <div class="rec-row" id="rec"></div>
           <small>سجّل السؤال بصوتك ليسمعه الطفل الذي لا يقرأ بعد.${arabicVoice ? ' بدون تسجيل يقرأ الجهاز السؤال آلياً.' : ''}</small></div>
@@ -805,7 +879,8 @@ route(/^#\/parent\/q\/([^/]+)\/([^/]+)$/, (lid, qid) => {
     const p = problems(q);
     pv.innerHTML = `${p.length ? `<p><span class="badge bad">لن يظهر للطفل: ${esc(p.join('، '))}</span></p>` : ''}
       <section class="qcard"><div class="qcard-head"><div class="qbadge">؟</div><h2 class="qtext">${highlight(q.text)}</h2><div class="qcloud pic-wrap">${CLOUD()}</div></div>
-      <div class="options cols-${q.options.filter((o) => o.pic).length}">${q.options.filter((o) => o.pic).map((o) => `<div class="opt ${q.correct.includes(o.id) ? 'correct' : ''} ${S.settings.showLabels && o.label ? '' : 'no-label'}" style="animation:none">
+      ${qPicHTML(q)}
+      <div class="options cols-${q.options.filter((o) => o.pic).length}">${q.options.filter((o) => o.pic).map((o) => `<div class="opt ${q.correct.includes(o.id) ? 'correct' : ''} ${S.settings.showLabels && !l.hideLabels && o.label ? '' : 'no-label'}" style="animation:none">
         <div class="pic-wrap">${picHTML(o.pic)}</div><div class="label">${esc(o.label)}</div><div class="ring"></div></div>`).join('')}</div></section>`;
     hydrate(pv);
   };
@@ -813,6 +888,11 @@ route(/^#\/parent\/q\/([^/]+)\/([^/]+)$/, (lid, qid) => {
     $('[data-back]').onclick = $('[data-back2]').onclick = () => go('#/parent/lesson/' + l.id);
     $('[data-next]').onclick = () => { const n = newQuestion(); l.questions.splice(l.questions.indexOf(q) + 1, 0, n); save(); go(`#/parent/q/${l.id}/${n.id}`); };
     $('#qt').oninput = (e) => { q.text = e.target.value; save(); preview(); };
+    $('[data-qpic]').onclick = () => pickPicture((pic) => { q.pic = pic; save(true); gcBlobs(); draw(); });
+    const qc = $('[data-qcount]');
+    if (qc) qc.onchange = () => { q.picCount = +qc.value; save(); preview(); };
+    const qr = $('[data-qpicrm]');
+    if (qr) qr.onclick = () => { q.pic = null; q.picCount = 1; save(true); gcBlobs(); draw(); };
     recorder();
     $$('[data-o]').forEach((el) => {
       const o = q.options.find((x) => x.id === el.dataset.o);
@@ -1015,7 +1095,7 @@ function blobIds(lessons) {
   const ids = new Set();
   lessons.forEach((l) => {
     if (l.cover && l.cover.img) ids.add(l.cover.img);
-    l.questions.forEach((q) => { if (q.audio) ids.add(q.audio); q.options.forEach((o) => o.pic && o.pic.img && ids.add(o.pic.img)); });
+    l.questions.forEach((q) => { if (q.audio) ids.add(q.audio); if (q.pic && q.pic.img) ids.add(q.pic.img); q.options.forEach((o) => o.pic && o.pic.img && ids.add(o.pic.img)); });
   });
   return ids;
 }
@@ -1072,6 +1152,7 @@ async function printLesson(l) {
   $('#print-area').innerHTML = qs.map((q, i) => `<section class="qcard">
     <div class="qcard-head"><div class="qbadge">؟</div><h2 class="qtext">${highlight(q.text)}</h2><div class="qcloud pic-wrap">${CLOUD()}</div></div>
     <div class="qsub"><span class="qnum">${esc(l.title)} ${toArabicDigits(i + 1)}</span>ضع دائرة حول الصورة الصحيحة</div>
+    ${qPicHTML(q)}
     <div class="options">${q.options.filter((o) => o.pic).map((o) => `<div class="opt ${o.label ? '' : 'no-label'}"><div class="pic-wrap">${picHTML(o.pic)}</div><div class="shadow"></div><div class="label">${esc(o.label)}</div><div class="ring"></div></div>`).join('')}</div>
     ${by ? `<div class="footer">${esc(by)}</div>` : ''}</section>`).join('');
   await hydrate($('#print-area'));

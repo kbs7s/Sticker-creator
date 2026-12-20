@@ -22,8 +22,8 @@ async function unlockParent(page) {
 
 test('child plays a sample lesson to the end @phone', async ({ page }) => {
   const errors = await fresh(page);
-  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(15);
-  await expect(page.locator('.lesson-card[data-game]')).toHaveCount(9);
+  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(33);
+  await expect(page.locator('.lesson-card[data-game]')).toHaveCount(10);
   await page.locator('.lesson-card', { hasText: 'عالم الحيوان' }).click();
   await expect(page.locator('.qtext')).toContainText('يعيش معنا في البيت');
 
@@ -111,7 +111,7 @@ test('photo upload, backup export and import', async ({ page }) => {
   await page.locator('[data-back]').click();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-import]').click()]);
   await chooser.setFiles(path);
-  await expect(page.locator('.item[data-id]')).toHaveCount(16);
+  await expect(page.locator('.item[data-id]')).toHaveCount(34);
 });
 
 test('works offline once loaded', async ({ page, context }) => {
@@ -143,10 +143,11 @@ async function solveRound(page) {
   throw new Error('game did not finish');
 }
 
-for (const id of ['find', 'count', 'colors', 'shadow', 'size', 'odd', 'collect']) {
+for (const id of ['find', 'count', 'colors', 'shapes', 'shadow', 'size', 'odd', 'collect']) {
   test(`built-in game "${id}" plays to the end @phone`, async ({ page }) => {
     const errors = await fresh(page);
     await page.locator(`[data-game="${id}"]`).click();
+    if (id === 'find') await page.locator('[data-topic="0"]').click();
     await expect(page.locator('.opt').first()).toBeVisible();
     // Age-3 level: three pictures (counting always shows numbers 1-3; collecting shows 6).
     const n = await page.locator('.opt').count();
@@ -196,6 +197,7 @@ test('difficulty setting changes the number of pictures', async ({ page }) => {
   await page.locator('#lv').selectOption('2');
   await page.locator('[data-exit]').click();
   await page.locator('[data-game="find"]').click();
+  await page.locator('[data-topic="0"]').click();
   await expect(page.locator('.opt')).toHaveCount(2);
 });
 
@@ -217,7 +219,57 @@ test('a device from the first version gets the new lessons once, without duplica
     };
   }));
   await page.reload();
-  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(15);
+  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(33);
   await page.reload();
-  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(15);
+  await expect(page.locator('.lesson-card[data-id]')).toHaveCount(33);
+});
+
+test('find game by topic: every question of "my body" uses body pictures', async ({ page }) => {
+  const errors = await fresh(page);
+  await page.locator('[data-game="find"]').click();
+  await expect(page.locator('[data-topic]')).toHaveCount(16);
+  await page.locator('[data-topic]', { hasText: 'جسمي' }).click();
+  const body = ['عين', 'أذن', 'أنف', 'فم', 'سن', 'لسان', 'يد', 'قدم', 'ساق', 'ذراع', 'دماغ', 'إصبع', 'عينان', 'عظمة', 'القلب', 'الرئتان', 'وجه', 'آثار أقدام'];
+  const labels = await page.locator('.opt').evaluateAll((els) => els.map((e) => e.querySelector('.pic').getAttribute('aria-label')));
+  expect(labels.every((l) => body.includes(l))).toBeTruthy();
+  await solveRound(page);
+  await expect(page.locator('.done')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('lesson questions can show a picture: colors and counting', async ({ page }) => {
+  const errors = await fresh(page);
+  await page.locator('.lesson-card[data-id]', { hasText: 'ما لونه؟' }).click();
+  await expect(page.locator('.qshow .pic')).toHaveCount(1);
+  await expect(page.locator('.qtext mark')).toHaveText('الموزة');
+  await page.locator('.opt', { hasText: 'أصفر' }).click();
+  await expect(page.locator('.opt.correct')).toHaveCount(1);
+  await page.goto(URL + '#/');
+  await page.locator('.lesson-card[data-id]', { hasText: 'الأرقام والعدّ' }).click();
+  await expect(page.locator('.qshow .pic-wrap')).toHaveCount(1);
+  await page.locator('.opt', { hasText: 'واحد' }).click();
+  await expect(page.locator('.qshow .pic-wrap')).toHaveCount(2, { timeout: 4000 });
+  expect(errors).toEqual([]);
+});
+
+test('parent adds a picture inside a question', async ({ page }) => {
+  await fresh(page);
+  await unlockParent(page);
+  await page.locator('.item', { hasText: 'عالم الحيوان' }).locator('[data-open]').click();
+  await page.locator('.item[data-q]').first().locator('[data-open]').click();
+  await page.locator('[data-qpic]').click();
+  await page.locator('[data-search]').fill('بيت');
+  await page.locator('[data-search]').fill('قطة');
+  await page.locator('.pic-grid [data-pid]').first().click();
+  await page.locator('[data-qcount]').selectOption('3');
+  await expect(page.locator('#pv .qshow .pic-wrap')).toHaveCount(3);
+});
+
+test('"where is" lessons hide the picture names, counting keeps 1-2-3 order', async ({ page }) => {
+  await fresh(page);
+  await page.locator('.lesson-card[data-id]', { hasText: 'الأشكال' }).first().click();
+  await expect(page.locator('.opt.no-label')).toHaveCount(3);
+  await page.goto(URL + '#/');
+  await page.locator('.lesson-card[data-id]', { hasText: 'الأرقام والعدّ' }).click();
+  await expect(page.locator('.opt')).toHaveText(['واحد', 'اثنان', 'ثلاثة'].map((t) => new RegExp(t)));
 });
